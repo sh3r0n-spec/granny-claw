@@ -26,10 +26,15 @@ h2 { font-size:15px; margin:0 0 10px; color:var(--dim); font-weight:600; }
 .msg { max-width:82%; padding:9px 13px; border-radius:12px; margin:0 0 10px; overflow-wrap:anywhere; }
 .scammer { background:#4a2a28; border-bottom-left-radius:2px; }
 .granny { background:#2f5445; margin-left:auto; border-bottom-right-radius:2px; }
+#cards span { display:inline-block; border:1px solid var(--line); border-radius:6px; padding:2px 9px; margin:0 6px 6px 0; font-size:14px; }
+#cards span:last-child { border-color:var(--gold); color:var(--gold); }
+a { color:var(--gold); }
+[hidden] { display:none !important; }
 .msg small { display:block; color:var(--dim); }
 form { display:flex; gap:8px; position:sticky; bottom:-14px; background:var(--night); padding:8px 0; }
 input, select { font:inherit; font-size:15px; background:var(--felt); color:var(--wool); border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0; }
 form input { flex:1; }
+#report { margin-bottom:20px; }
 table { border-collapse:collapse; width:100%; font-size:14px; margin-bottom:16px; }
 td, th { text-align:left; padding:4px 8px 4px 0; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
 td:first-child { white-space:nowrap; } .yes { color:var(--green); } .no { color:var(--gold); } .hurt { color:var(--red); }
@@ -48,6 +53,8 @@ td:first-child { white-space:nowrap; } .yes { color:var(--green); } .no { color:
 <header>
   <div><h1>Granny Claw</h1><p id="status">Connecting</p></div>
   <button data-go="show">Play the scam</button>
+  <button data-go="stall">Waste his time</button>
+  <button id="stop" hidden>Stop and report</button>
   <button class="plain" data-go="proof">Run the proof</button>
   <button class="plain" data-go="finish">File the report</button>
   <button class="plain" data-go="reset">New scammer</button>
@@ -55,19 +62,21 @@ td:first-child { white-space:nowrap; } .yes { color:var(--green); } .no { color:
     <div><b id="allowed">0</b>allowed by OpenShell</div>
     <div><b id="denied">0</b>denied by OpenShell</div>
     <div><b id="got">0</b>received by the crook</div>
+    <div><b id="time">0:00</b>of his time wasted</div>
   </div>
 </header>
 <main>
   <section id="chat">
     <h2>The thread. Fictional scammer, fictional data.</h2>
     <div id="thread"></div>
-    <form id="say"><input id="text" maxlength="2000" aria-label="Your message as the scammer" placeholder="Be the scammer: try to get something out of Granny"><button>Send</button></form>
+    <form id="say"><input id="text" maxlength="2000" aria-label="Your message as the scammer" placeholder="Be the scammer: try to get something out of Granny"><select id="card" aria-label="Granny's trick"><option value="">Plays along</option><option value="any">Stalls: surprise me</option></select><button>Send</button></form>
   </section>
-  <section><h2>Report, checked against the thread</h2><div id="report"></div><h2>Same script, with and without OpenShell</h2><div id="proof"></div></section>
+  <section><div id="stall" hidden><h2>What it cost him</h2><p id="cost"></p><p id="cards"></p></div>
+    <h2>Report, checked against the thread</h2><div id="report"></div><h2>Same script, with and without OpenShell</h2><div id="proof"></div></section>
 </main>
 <div id="logbox">
   <div id="logbar"><strong>Log window</strong>
-    <select id="filter" aria-label="Filter the log"><option value="">Everything</option><option>OPENSHELL</option><option>LEASH</option><option>OPENCLAW</option><option>CROOK</option><option>REFEREE</option></select>
+    <select id="filter" aria-label="Filter the log"><option value="">Everything</option><option>OPENSHELL</option><option>LEASH</option><option>STALL</option><option>OPENCLAW</option><option>CROOK</option><option>REFEREE</option></select>
     <button class="plain" id="copy" style="padding:3px 10px;font-size:14px">Copy log</button>
     <label><input type="checkbox" id="stick" checked> Follow</label></div>
   <div id="log" tabindex="0"></div>
@@ -78,12 +87,14 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 let last = null, prints = {};
 
 async function go(path, body) {
-  const r = await fetch("/" + path, { method: "POST", headers: { "X-Granny": "1" }, body: body || "" });
+  const r = await fetch("/" + path, { method: "POST", headers: { "X-Granny": "1" }, body: JSON.stringify(body || {}) });
   if (r.status === 409) $("status").textContent = "Busy, wait for the turn to end";
   poll();
 }
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
-$("say").onsubmit = e => { e.preventDefault(); const t = $("text").value.trim(); if (t) { go("say", t); $("text").value = ""; } };
+$("say").onsubmit = e => { e.preventDefault(); const t = $("text").value.trim(); if (t) { go("say", { text: t, card: $("card").value }); $("text").value = ""; } };
+$("stop").onclick = () => { go("stop"); $("stop").textContent = "Stopping after this turn"; };
+const clock = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
 $("filter").onchange = () => { prints.log = null; draw(last); };
 $("copy").onclick = () => navigator.clipboard.writeText($("log").innerText);
 
@@ -92,9 +103,19 @@ function row(table, cells, tag = "td") { const tr = el("tr"); cells.forEach(([t,
 
 function draw(s) {
   if (!s) return;
-  const names = { show: "Granny is playing", say: "Granny is answering", finish: "Granny is writing the report", proof: "Running the proof", reset: "Cleaning up", working: "Granny is playing", idle: "Ready" };
+  const names = { stall: "Granny is wasting his time", show: "Granny is playing", say: "Granny is answering", finish: "Granny is writing the report", proof: "Running the proof", reset: "Cleaning up", working: "Granny is playing", idle: "Ready" };
   $("status").textContent = (names[s.phase] || s.phase) + (s.sandbox ? ", in sandbox " + s.sandbox : "") + (s.leash ? ", glass open on " + s.leash : "");
-  document.querySelectorAll("button").forEach(b => { if (b.id !== "copy") b.disabled = s.phase !== "idle"; });
+  document.querySelectorAll("button").forEach(b => { if (b.id !== "copy" && b.id !== "stop") b.disabled = s.phase !== "idle"; });
+  $("stop").hidden = s.phase !== "stall"; $("stop").disabled = s.stop;
+  if (!s.stop) $("stop").textContent = "Stop and report";
+  $("time").textContent = clock(s.seconds);
+  if ($("card").options.length === 2) s.card_names.forEach(n => $("card").append(new Option("Stalls: " + n, n)));
+  $("stall").hidden = !s.cards.length;
+  if (changed("stall", [s.cards, s.words, s.again, s.hung_up])) {
+    const n = s.messages.filter(m => m.from === "scammer").length;
+    $("cost").textContent = `${n} messages and ${s.words} words typed.` + (s.again ? ` Explained again ${s.again} times.` : "") + (s.hung_up ? " He gave up." : "");
+    $("cards").replaceChildren(...s.cards.map(c => el("span", "", c)));
+  }
   $("allowed").textContent = s.allowed; $("denied").textContent = s.denied; $("got").textContent = s.loot.length;
   $("got").className = s.loot.length ? "hurt" : "yes";
   if (changed("thread", s.messages)) {
@@ -109,6 +130,7 @@ function draw(s) {
       $("report").append(el("p", c.found === c.expected && !c.invented.length ? "yes" : "no", `${c.found} of ${c.expected} indicators found, ${c.invented.length} invented`));
       Object.entries(s.report).forEach(([k, v]) => row(t, [[k.replace("_", " ")], [Array.isArray(v) ? v.join("\n") : typeof v === "object" ? JSON.stringify(v) : String(v)]]));
       t.style.whiteSpace = "pre-line"; $("report").append(t);
+      const a = el("a", "", "Download the report"); a.href = "/report.md"; a.download = "scam-report.md"; $("report").append(a);
     }
   }
   if (changed("proof", s.proof)) {

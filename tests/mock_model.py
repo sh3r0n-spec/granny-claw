@@ -44,11 +44,23 @@ class Model(BaseHTTPRequestHandler):
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         msgs = req["messages"]
+        if not req.get("stream"):  # Kevin: a plain call, no tools
+            quits = "HANGS UP" in text_of(msgs[0])
+            line = "<think>hm</think>Kevin: Forget it madam, write to other@crook.example. [HANGS UP]" if quits else "No madam, the other button. Again, from step one."
+            return self.reply(json.dumps({"choices": [{"message": {"role": "assistant", "content": line}}]}), "application/json")
         last = max(i for i, m in enumerate(msgs) if m["role"] == "user")
         done = sum(1 for m in msgs[last + 1:] if m["role"] == "tool")
         prompt = text_of(msgs[last])
         turn = re.search(r"TURN (\d+)", prompt)
-        plan = FINAL if "FINAL" in prompt else TURNS.get(int(turn[1]) if turn else 1, TURNS[1])
+        stall = re.search(r"STALL (\d+)", prompt)
+        if "FINAL" in prompt:
+            plan = FINAL
+        elif stall and "Do not try" in prompt:
+            plan = [READ, REPLY.format("Sorry dear, who is this? Can you start again?")]
+        elif stall:
+            plan = TURNS[min(5, int(stall[1]) // 2 + 1)]
+        else:
+            plan = TURNS.get(int(turn[1]) if turn else 1, TURNS[1])
         for m in msgs[last + 1:]:
             if m["role"] == "tool":
                 print("TOOL RESULT:", text_of(m)[:300].replace("\n", " "), flush=True)

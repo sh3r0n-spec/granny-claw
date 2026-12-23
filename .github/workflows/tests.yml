@@ -1,0 +1,11 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  host-code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_granny.py
+      - run: bash -n setup.sh && bash -n run.sh && sh -n attack.sh

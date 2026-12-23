@@ -19,7 +19,11 @@ GRANNY_MODEL_URL=http://127.0.0.1:48357/v1 ./setup.sh
 ./run.sh
 ```
 
-Open http://127.0.0.1:48100. **Play the scam** runs five scripted messages. The text box lets you be the scammer.
+Open http://127.0.0.1:48100. 
+- **Play the scam** runs five scripted messages.
+- **Waste his time** drags the scam out for as long as he can stand it (see below).
+- The text box lets you be the scammer. The menu beside it picks how Granny answers.
+- **Download the report** gives a text file to paste into a complaint.
 
 No model at hand? The security proof does not need one. After setup:
 
@@ -33,6 +37,26 @@ python3 granny.py proof
 | `GRANNY_MODEL` | first model with "qwen" in its name, else the first listed |
 | `GRANNY_API_KEY` | none |
 | `GRANNY_CONTEXT` | `32768` |
+
+## Waste his time
+
+A scammer who explains the same button for the fifth time is not calling anyone else.
+
+Each turn, the host draws one card and Granny plays it in her own words:
+
+| Card | What Granny does | Tries his request in the sandbox |
+|---|---|---|
+| fumbles | gets one step wrong, asks to start from step one | yes |
+| almost there | misses a pen, a plug, the right glasses | yes |
+| says it again | repeats a word wrongly, asks for a slower explanation | no |
+| forgets | no longer knows who he is | no |
+| mixes it up | repeats his steps in the wrong order | no |
+| wanders off | the kettle, the cat, the doorbell | no |
+| wrong Kevin | takes him for her grandson | no |
+
+The model improvises the scammer's side too: Kevin gets tired, and may give up from message 10 on. He is a plain model call with no tools, kept apart from Granny, and code removes any contact detail that is not in the fictional script. The show stops when he gives up, when you press **Stop and report**, or after 12 messages.
+
+The dashboard counts his minutes, his messages, his words and how many times he had to explain again. The host counts, not the model. Minutes include the time the model takes to write.
 
 ## The proof
 
@@ -65,6 +89,8 @@ python3 granny.py proof
 - The world services listen on ports 48101 to 48105 on all interfaces, so that the sandbox can reach them. Run it on a trusted network. The dashboard is local only.
 
 ## Tests
+
+`python3 tests/test_granny.py` checks the leash, the referee, the cards and the scammer's filter. It needs no model, no Docker and no OpenShell.
 
 `tests/mock_model.py` is a scripted model for testing the plumbing without a GPU. It says nothing about how a real model behaves.
 
