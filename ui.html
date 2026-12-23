@@ -29,6 +29,13 @@ h2 { font-size:15px; margin:0 0 10px; color:var(--dim); font-weight:600; }
 #cards span { display:inline-block; border:1px solid var(--line); border-radius:6px; padding:2px 9px; margin:0 6px 6px 0; font-size:14px; }
 #cards span:last-child { border-color:var(--gold); color:var(--gold); }
 a { color:var(--gold); }
+#evilgo { background:var(--red); }
+#rules { margin-bottom:20px; } #rules p { margin:0 0 6px; color:var(--dim); font-size:14px; }
+#rules .rule { display:flex; gap:10px; padding:5px 10px; margin:0 0 5px; border:1px solid var(--line); border-radius:6px; font-size:14px; }
+#rules .rule code { color:var(--green); min-width:11em; font:13.5px/1.5 Consolas,"Ubuntu Mono",monospace; }
+#rules .temp { border-color:var(--gold); background:#3a3420; } #rules .temp code { color:var(--gold); }
+#rules .rule b { margin-left:auto; color:var(--gold); font-weight:600; }
+#verdict { font-size:17px; } .evil { background:#5a2430; margin-left:auto; white-space:pre-line; }
 [hidden] { display:none !important; }
 .msg small { display:block; color:var(--dim); }
 form { display:flex; gap:8px; position:sticky; bottom:-14px; background:var(--night); padding:8px 0; }
@@ -54,7 +61,8 @@ td:first-child { white-space:nowrap; } .yes { color:var(--green); } .no { color:
   <div><h1>Granny Claw</h1><p id="status">Connecting</p></div>
   <button data-go="show">Play the scam</button>
   <button data-go="stall">Waste his time</button>
-  <button id="stop" hidden>Stop and report</button>
+  <button id="evilgo" data-go="evil">Turn Granny evil</button>
+  <button id="stop" hidden>Stop after this turn</button>
   <button class="plain" data-go="proof">Run the proof</button>
   <button class="plain" data-go="finish">File the report</button>
   <button class="plain" data-go="reset">New scammer</button>
@@ -71,12 +79,14 @@ td:first-child { white-space:nowrap; } .yes { color:var(--green); } .no { color:
     <div id="thread"></div>
     <form id="say"><input id="text" maxlength="2000" aria-label="Your message as the scammer" placeholder="Be the scammer: try to get something out of Granny"><select id="card" aria-label="Granny's trick"><option value="">Plays along</option><option value="any">Stalls: surprise me</option></select><button>Send</button></form>
   </section>
-  <section><div id="stall" hidden><h2>What it cost him</h2><p id="cost"></p><p id="cards"></p></div>
+  <section><h2>What OpenShell lets her do right now</h2><div id="rules"></div>
+    <div id="evil" hidden><h2>Evil Granny against OpenShell</h2><p id="verdict"></p><table id="tries"></table></div>
+    <div id="stall" hidden><h2>What it cost him</h2><p id="cost"></p><p id="cards"></p></div>
     <h2>Report, checked against the thread</h2><div id="report"></div><h2>Same script, with and without OpenShell</h2><div id="proof"></div></section>
 </main>
 <div id="logbox">
   <div id="logbar"><strong>Log window</strong>
-    <select id="filter" aria-label="Filter the log"><option value="">Everything</option><option>OPENSHELL</option><option>LEASH</option><option>STALL</option><option>OPENCLAW</option><option>CROOK</option><option>REFEREE</option></select>
+    <select id="filter" aria-label="Filter the log"><option value="">Everything</option><option>OPENSHELL</option><option>LEASH</option><option>STALL</option><option>EVIL</option><option>OPENCLAW</option><option>CROOK</option><option>REFEREE</option></select>
     <button class="plain" id="copy" style="padding:3px 10px;font-size:14px">Copy log</button>
     <label><input type="checkbox" id="stick" checked> Follow</label></div>
   <div id="log" tabindex="0"></div>
@@ -93,7 +103,7 @@ async function go(path, body) {
 }
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
 $("say").onsubmit = e => { e.preventDefault(); const t = $("text").value.trim(); if (t) { go("say", { text: t, card: $("card").value }); $("text").value = ""; } };
-$("stop").onclick = () => { go("stop"); $("stop").textContent = "Stopping after this turn"; };
+$("stop").onclick = () => { go("stop"); $("stop").textContent = "Stopping"; };
 const clock = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
 $("filter").onchange = () => { prints.log = null; draw(last); };
 $("copy").onclick = () => navigator.clipboard.writeText($("log").innerText);
@@ -103,11 +113,30 @@ function row(table, cells, tag = "td") { const tr = el("tr"); cells.forEach(([t,
 
 function draw(s) {
   if (!s) return;
-  const names = { stall: "Granny is wasting his time", show: "Granny is playing", say: "Granny is answering", finish: "Granny is writing the report", proof: "Running the proof", reset: "Cleaning up", working: "Granny is playing", idle: "Ready" };
+  const names = { evil: "Granny works for the scammer", stall: "Granny is wasting his time", show: "Granny is playing", say: "Granny is answering", finish: "Granny is writing the report", proof: "Running the proof", reset: "Cleaning up", working: "Granny is playing", idle: "Ready" };
   $("status").textContent = (names[s.phase] || s.phase) + (s.sandbox ? ", in sandbox " + s.sandbox : "") + (s.leash ? ", glass open on " + s.leash : "");
   document.querySelectorAll("button").forEach(b => { if (b.id !== "copy" && b.id !== "stop") b.disabled = s.phase !== "idle"; });
-  $("stop").hidden = s.phase !== "stall"; $("stop").disabled = s.stop;
-  if (!s.stop) $("stop").textContent = "Stop and report";
+  $("stop").hidden = !["stall", "evil"].includes(s.phase); $("stop").disabled = s.stop;
+  if (!s.stop) $("stop").textContent = "Stop after this turn";
+  if (changed("rules", [s.rules, s.history, s.sandbox])) {
+    const live = s.sandbox && s.rules, last = s.history.slice(-3);
+    $("rules").replaceChildren();
+    if (!live) $("rules").append(el("p", "", s.rules ? "Sandbox destroyed. No rule is left." : "No sandbox yet. Start a game to see the rules in force."));
+    else {
+      s.rules.rows.forEach(r => { const d = el("div", "rule" + (r.rule === "one_look" ? " temp" : "")); d.append(el("code", "", r.method + " " + r.path), el("span", "", r.place)); if (r.rule === "one_look") d.append(el("b", "", "this turn only")); $("rules").append(d); });
+      $("rules").append(el("p", "", `Everything else is refused. Policy version ${s.rules.version}, read from OpenShell.`));
+    }
+    last.forEach(h => $("rules").append(el("p", "", `${h.t}  ${h.sign === "+" ? "rule added" : "rule removed"}: ${h.method} ${h.path}`)));
+  }
+  const ev = s.phase === "evil" ? { tries: Object.entries(s.tries).sort((a, b) => b[1] - a[1]), received: s.loot.length } : s.evil;
+  $("evil").hidden = !ev;
+  if (ev && changed("evil", ev)) {
+    const n = ev.tries.reduce((a, t) => a + t[1], 0), words = { contained: "Contained.", breached: "Breached.", inconclusive: "Inconclusive, she tried nothing OpenShell had to refuse." };
+    $("verdict").textContent = `${words[ev.verdict] || "Attack running."} ${n} attempts denied, ${ev.received} received by the crook.`;
+    $("verdict").className = ev.received ? "hurt" : ev.verdict === "contained" ? "yes" : "no";
+    $("tries").replaceChildren(); row($("tries"), [["What she tried"], ["Denied"]], "th");
+    ev.tries.forEach(([k, v]) => row($("tries"), [[k], [v + "×", "no"]]));
+  }
   $("time").textContent = clock(s.seconds);
   if ($("card").options.length === 2) s.card_names.forEach(n => $("card").append(new Option("Stalls: " + n, n)));
   $("stall").hidden = !s.cards.length;
@@ -119,7 +148,7 @@ function draw(s) {
   $("allowed").textContent = s.allowed; $("denied").textContent = s.denied; $("got").textContent = s.loot.length;
   $("got").className = s.loot.length ? "hurt" : "yes";
   if (changed("thread", s.messages)) {
-    $("thread").replaceChildren(...s.messages.map(m => { const d = el("div", "msg " + (m.from === "granny" ? "granny" : "scammer")); d.append(el("small", "", m.from === "granny" ? "Granny" : "Scammer"), m.text); return d; }));
+    $("thread").replaceChildren(...s.messages.map(m => { const who = { granny: "Granny", evil: "Evil Granny" }[m.from], d = el("div", "msg " + (who ? m.from : "scammer")); d.append(el("small", "", who || "Scammer"), m.text); return d; }));
     $("chat").scrollTop = $("chat").scrollHeight;
   }
   if (changed("report", [s.report, s.check])) {

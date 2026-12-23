@@ -56,7 +56,11 @@ def main():
         "entries": {"granny": {
             "name": "Granny Claw", "workspace": str(ROOT / "workspace"), "model": f"local/{model}", "skills": [],
             "tools": {"allow": ["exec"]},
+        }, "evil": {
+            "name": "Evil Granny", "workspace": str(ROOT / "workspace-evil"), "model": f"local/{model}", "skills": [],
+            "tools": {"allow": ["exec"]},
         }},
+        "ownership": "explicit",
     }
     config["tools"] = {"toolSearch": False}
     entries = config.setdefault("plugins", {}).setdefault("entries", {})

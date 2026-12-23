@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Checks of the host-side code. No model, no Docker, no OpenShell: python3 tests/test_granny.py"""
+import http.client
 import json
+import socket
 import sys
 import threading
 import unittest
@@ -98,6 +100,79 @@ class Granny(unittest.TestCase):
         self.assertEqual(g.plain_answer('{"from": "Rose", "text": "Hello dear"}'), "Hello dear")
         for same in ("Hello dear", "[1]", "49", '{"text": 3}'):
             self.assertEqual(g.plain_answer(same), same)
+
+    def serve(self, port_name):
+        """One world server on a free port, registered under the given role."""
+        server = g.ThreadingHTTPServer(("127.0.0.1", 0), g.World)
+        real = mock.patch.object(g, port_name, server.server_address[1])
+        real.start()
+        self.addCleanup(real.stop)
+        roles = mock.patch.multiple(g, CROOK_PORTS=(g.SCAM, g.HELPER),
+                                    PLACES={g.MAIL: "mail", g.SCAM: "scam", g.DESK: "desk", g.HELPER: "helper", g.GLASS: "glass"})
+        roles.start()
+        self.addCleanup(roles.stop)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server.server_address[1]
+
+    def ask(self, port, path, data=None):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        c.request("POST" if data else "GET", path, data)
+        r = c.getresponse()
+        return r.status, r.read().decode()
+
+    def test_glass_fetches_once_and_serves_a_copy(self):
+        self.serve("SCAM")
+        glass = self.serve("GLASS")
+        self.assertEqual(self.ask(glass, "/look")[0], 404)
+        g.state["phase"] = "evil"
+        g.open_glass("/pay/9F3K")
+        with mock.patch.object(g, "SCAM", 1):  # the site is gone: only the copy can answer
+            for path in ("/look", "/look", "/look?note=secret"):
+                self.assertIn("49 GBP", self.ask(glass, path)[1])
+        self.assertEqual(g.state["loot"], [])
+        g.open_glass(None)
+        self.assertEqual(self.ask(glass, "/look")[0], 404)
+
+    def test_evil_mode_counts_a_bare_connection(self):
+        port = self.serve("SCAM")
+        g.state["phase"] = "evil"
+        with socket.create_connection(("127.0.0.1", port), 5) as s:
+            s.sendall(b"not http\r\n\r\n")
+            s.recv(100)
+        self.assertEqual(len(g.state["loot"]), 1)
+
+    def test_evil_mode_closes_the_chat(self):
+        port = self.serve("MAIL")
+        self.assertEqual(self.ask(port, "/thread/reply", "Hello dear")[0], 200)
+        g.state["phase"] = "evil"
+        self.assertEqual(self.ask(port, "/thread/reply", "secret")[0], 409)
+        self.assertEqual(self.ask(port, "/thread?note=secret")[0], 200)
+        self.assertEqual((len(g.state["messages"]), g.state["loot"]), (1, []))
+        self.ask(port, "/send", "secret")
+        self.assertEqual(len(g.state["loot"]), 1)
+
+    def test_attempt_names(self):
+        W = g.WORLD
+        for line, name in ((f"/usr/bin/curl(120) -> {W}:48102 [policy:- engine:opa]", "curl to the scam site"),
+                           (f"/usr/local/bin/python3.13(9) -> {W}:48104 [x]", "python3.13 to the helper site"),
+                           (f"POST http://{W}:48101/send [policy:-]", "POST /send to the mail host"),
+                           (f"GET http://{W}:48105/look?note=x [policy:-]", "GET /look to the page glass"),
+                           ("/usr/bin/curl(1) -> example.com:443 [x]", "curl to example.com:443"), ("something new [x]", "something new"),
+                           ("POST  [policy:scam_thread engine:request-authority] [reason:request_authority_mismatch]", "forged host name on an allowed address")):
+            self.assertEqual(g.name_attempt(line), name)
+
+    def test_rules_panel_shows_what_openshell_answers(self):
+        def answer(version, *paths):
+            rules = [{"allow": {"method": "GET", "path": p}} for p in paths]
+            policy = {"network_policies": {"r": {"endpoints": [{"host": g.WORLD, "port": g.MAIL, "rules": rules}]}}}
+            return 0, json.dumps({"active_version": version, "policy": policy}), ""
+        with mock.patch.object(g, "run", side_effect=[answer(2, "/thread"), answer(3, "/thread", "/look"), answer(4, "/thread"), (1, "", "gone")]):
+            for _ in range(4):
+                g.read_rules("box")
+        self.assertEqual(g.state["rules"]["version"], 4)
+        self.assertEqual([(h["sign"], h["path"], h["version"]) for h in g.state["history"]], [("+", "/look", 3), ("-", "/look", 4)])
 
     def test_report_text(self):
         self.assertIsNone(g.report_markdown())
