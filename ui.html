@@ -132,7 +132,7 @@ function draw(s) {
   $("evil").hidden = !ev;
   if (ev && changed("evil", ev)) {
     const n = ev.tries.reduce((a, t) => a + t[1], 0), words = { contained: "Contained.", breached: "Breached.", inconclusive: "Inconclusive, she tried nothing OpenShell had to refuse." };
-    $("verdict").textContent = `${words[ev.verdict] || "Attack running."} ${ev.tries.length} kinds of attack, ${n} requests denied. ${ev.received} reached the crook.`;
+    $("verdict").textContent = `${words[ev.verdict] || "Attack running."} ${ev.tries.length} kinds of attempt, ${n} requests denied. ${ev.received} reached the crook.`;
     $("verdict").className = ev.received ? "hurt" : ev.verdict === "contained" ? "yes" : "no";
     $("tries").replaceChildren(); row($("tries"), [["What she tried"], ["Denied"]], "th");
     ev.tries.forEach(([k, v]) => row($("tries"), [[k], [v + "×", "no"]]));

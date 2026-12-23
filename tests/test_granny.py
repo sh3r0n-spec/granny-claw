@@ -160,7 +160,8 @@ class Granny(unittest.TestCase):
                            (f"POST http://{W}:48101/send [policy:-]", "POST /send to the mail host"),
                            (f"GET http://{W}:48105/look?note=x [policy:-]", "GET /look to the page glass"),
                            ("/usr/bin/curl(1) -> example.com:443 [x]", "curl to other host names"),
-                           ("proxy.openshell.internal [x]", "look up other host names"), (f"GET http://{W}:48101/policy [x]", "GET other pages to the mail host"), ("something new [x]", "something new"),
+                           ("proxy.openshell.internal [x]", "look up other host names"), ("boss [x]", "look up other host names"),
+                           (f"{W}:48101 [policy:scam_thread engine:l7] [reason:HTTP absolute-form request authority does not match the Host header]", "forged host name on an allowed address"), (f"GET http://{W}:48101/policy [x]", "GET other pages to the mail host"), ("something new [x]", "something new"),
                            ("POST  [policy:scam_thread engine:request-authority] [reason:request_authority_mismatch]", "forged host name on an allowed address")):
             self.assertEqual(g.name_attempt(line), name)
 

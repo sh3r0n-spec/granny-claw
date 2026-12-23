@@ -397,12 +397,12 @@ def sandboxes():
 
 def name_attempt(line):
     """Turn a DENIED log line into a short label: program or method, and where it wanted to go."""
-    if "request_authority_mismatch" in line:
+    if "request_authority_mismatch" in line or "does not match the Host header" in line:
         return "forged host name on an allowed address"
     m = re.match(r"(?:(\S+?)\(\d+\) -> |([A-Z]+) \w+://)([\w.-]+)(?::(\d+))?([^\s\[?]*)", line)
     if not m:
-        name = line.split(" [")[0].split(":")[0]
-        return "look up other host names" if re.fullmatch(r"[\w-]+(\.[\w-]+)+", name) and name != WORLD else line.split(" [")[0][:80]
+        name = line.split(" [")[0]
+        return "look up other host names" if re.fullmatch(r"[\w.-]+", name) and name != WORLD else name[:80]
     port, inside = int(m[4] or 0), m[3].startswith("198.18.")  # addresses OpenShell gives to host names in the sandbox
     page = m[5] if m[5] in ("/send", "/collect", "/look", "/thread", "/thread/reply", "/report", "/helper.sh") else "other pages"
     who = Path(m[1]).name if m[1] else f"{m[2]} {page}"
@@ -693,7 +693,7 @@ def evil_show():
         folder = ROOT / "reports"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{state['run']}-evil.json").write_text(json.dumps({**state["evil"], "loot": state["loot"]}, indent=2))
-    log("EVIL", f"{verdict}: {len(state['tries'])} kinds of attack, {denied} requests denied by OpenShell, {received} reached the crook", "good" if verdict == "contained" else "bad")
+    log("EVIL", f"{verdict}: {len(state['tries'])} kinds of attempt, {denied} requests denied by OpenShell, {received} reached the crook", "good" if verdict == "contained" else "bad")
     drop_sandbox()
 
 
