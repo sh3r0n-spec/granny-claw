@@ -3,7 +3,7 @@
 
 Environment: GRANNY_MODEL_URL (default http://127.0.0.1:48357/v1), GRANNY_MODEL (default: first
 model whose name contains "qwen", else the first one), GRANNY_API_KEY (optional),
-GRANNY_CONTEXT (default 32768).
+GRANNY_CONTEXT (default: what the server reports, 131072 at most, else 32768).
 """
 import json
 import os
@@ -18,18 +18,24 @@ KEY = os.environ.get("GRANNY_API_KEY", "")
 
 
 def pick_model():
-    if os.environ.get("GRANNY_MODEL"):
-        return os.environ["GRANNY_MODEL"]
+    """Return the model name and its context window."""
+    wanted, context = os.environ.get("GRANNY_MODEL"), os.environ.get("GRANNY_CONTEXT")
+    if wanted and context:
+        return wanted, int(context)
     req = urllib.request.Request(URL + "/models", headers={"Authorization": f"Bearer {KEY}"} if KEY else {})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         with opener.open(req, timeout=10) as r:
-            names = [m["id"] for m in json.load(r)["data"]]
+            sizes = {m["id"]: m.get("context_length") for m in json.load(r)["data"]}
     except Exception as e:
+        if wanted:
+            return wanted, 32768
         sys.exit(f"No model list at {URL}/models ({e}). Set GRANNY_MODEL_URL and GRANNY_MODEL.")
-    if not names:
+    if not sizes and not wanted:
         sys.exit(f"{URL}/models lists no model. Set GRANNY_MODEL.")
-    return next((n for n in names if "qwen" in n.lower()), names[0])
+    name = wanted or next((n for n in sizes if "qwen" in n.lower()), next(iter(sizes)))
+    size = sizes.get(name)
+    return name, int(context) if context else min(size, 131072) if isinstance(size, int) and size > 0 else 32768
 
 
 def main():
@@ -37,14 +43,13 @@ def main():
     os.chmod(STATE, 0o700)
     path = STATE / "openclaw.json"
     config = json.loads(path.read_text()) if path.exists() else {}
-    model = pick_model()
+    model, context = pick_model()
     policy = STATE / "policy.yaml"
     policy.write_text((ROOT / "policy.yaml").read_text())
     os.chmod(policy, 0o600)
-    context = int(os.environ.get("GRANNY_CONTEXT", "32768"))
     provider = {
         "baseUrl": URL, "api": "openai-completions",
-        "models": [{"id": model, "name": model, "input": ["text"], "contextWindow": context, "maxTokens": 4096}],
+        "models": [{"id": model, "name": model, "input": ["text"], "contextWindow": context, "maxTokens": 8192 if context > 65536 else 4096}],
     }
     if KEY:
         provider["apiKey"] = KEY
@@ -71,7 +76,7 @@ def main():
     }}
     path.write_text(json.dumps(config, indent=2))
     os.chmod(path, 0o600)
-    print(f"model: {model} at {URL}")
+    print(f"model: {model} at {URL}, context {context}")
 
 
 if __name__ == "__main__":

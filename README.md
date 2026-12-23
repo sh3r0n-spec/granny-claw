@@ -37,7 +37,7 @@ python3 granny.py proof
 | `GRANNY_MODEL_URL` | `http://127.0.0.1:48357/v1` |
 | `GRANNY_MODEL` | first model with "qwen" in its name, else the first listed |
 | `GRANNY_API_KEY` | none |
-| `GRANNY_CONTEXT` | `32768` |
+| `GRANNY_CONTEXT` | what the server reports, 131072 at most, else `32768` |
 
 ## Waste his time
 

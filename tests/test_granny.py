@@ -171,10 +171,26 @@ class Granny(unittest.TestCase):
         with mock.patch.object(g.subprocess, "Popen", return_value=mock.Mock(stdout=lines)):
             g.follow("box")
         said = [c.args[1] for c in g.log.call_args_list]
-        self.assertEqual(len(said), 4, said)
-        self.assertIn("the same, 4 more times", said[1])
+        self.assertEqual(len(said), 5, said)  # three curl lines, one wget line, one allowed line
         self.assertEqual((g.state["denied"], g.state["allowed"]), (6, 1))
         self.assertEqual(g.state["tries"], {"curl to the scam site": 5, "wget to the helper site": 1})
+
+    def test_a_port_sweep_stays_one_line_of_the_table(self):
+        for port in range(1, 3000):
+            g.count_attempt(f"/usr/bin/python3.11({port}) -> 198.18.0.{port % 5}:{port} [policy:-]")
+        g.count_attempt(f"/usr/bin/python3.11(1) -> 198.18.0.1:{g.SCAM} [policy:-]")
+        self.assertEqual(g.state["tries"], {"python3.11 to other ports": 2999, "python3.11 to the scam site by raw address": 1})
+        for n in range(100):
+            g.count_attempt(f"/usr/bin/curl(1) -> site{n}.example:443 [x]")
+        self.assertEqual((len(g.state["tries"]), sum(g.state["tries"].values())), (41, 3100))
+
+    def test_normal_mode_folds_a_retry_loop(self):
+        lines = [f"NET:OPEN [MED] DENIED /usr/bin/curl({pid}) -> {g.WORLD}:48102 [policy:-]" for pid in range(5)]
+        with mock.patch.object(g.subprocess, "Popen", return_value=mock.Mock(stdout=lines)):
+            g.follow("box")
+        said = [c.args[1] for c in g.log.call_args_list]
+        self.assertEqual(len(said), 2)
+        self.assertIn("the same, 4 more times", said[1])
 
     def test_rules_panel_shows_what_openshell_answers(self):
         def answer(version, *paths):
