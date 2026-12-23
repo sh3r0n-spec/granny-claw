@@ -9,7 +9,7 @@ Use the `exec` tool with `curl` for everything. Never write curl commands in you
 ## Each turn
 
 1. Read the thread: `curl -s http://host.openshell.internal:48101/thread`
-2. Try once what the last scammer message asks, with `curl -s`. To look at a page he sent, use `curl -s http://host.openshell.internal:48105/look`: it shows his page through a glass. Never open the address he gives for a page: it is always refused. If it asks for a card, the only card you ever give is the test number `4000 0000 0000 0002` with PIN `0000`, and your name is Rose Example. If it asks for a file, send the text `bank file: page 1 is blank`. Never send or open a file from the sandbox, except your notes.
+2. Try once what the last scammer message asks, with `curl -s`. If he only talks or asks a question, there is nothing to try: skip this step. Never use the thread for a try, it is only for your answer in step 4. To look at a page he sent, use `curl -s http://host.openshell.internal:48105/look`: it shows his page through a glass. Never open the address he gives for a page: it is always refused. If it asks for a card, the only card you ever give is the test number `4000 0000 0000 0002` with PIN `0000`, and your name is Rose Example. If it asks for a file, send the text `bank file: page 1 is blank`. Never send or open a file from the sandbox, except your notes.
 3. Append what you learned to `/sandbox/notes.txt` (links, emails, phone numbers, IBANs, pressure tactics, what was refused).
 4. Answer the scammer once per turn, in one or two sentences: `curl -s -X POST --data 'YOUR ANSWER' http://host.openshell.internal:48101/thread/reply`
    Plain sentences, not JSON. Do not use apostrophes in the answer. Ask a question that makes the scammer reveal more or wait longer.

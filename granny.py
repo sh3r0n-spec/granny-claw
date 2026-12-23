@@ -396,14 +396,16 @@ def agent_turn(prompt):
 
 
 def draw_card(wanted, trying):
-    """Pick the next trick: the one asked for, else a random one not used in the last two turns."""
+    """Pick the next trick: the one asked for, else one of the least used, not from the last two turns."""
     if wanted in CARDS:
         return wanted
     with lock:
         used = list(state["cards"])
     pool = [k for k, (tries, _) in CARDS.items() if tries == trying and k not in used[-2:]
             and not (k == "forgets" and (not used or k in used[-5:]))]
-    return random.choice(pool or [k for k, (tries, _) in CARDS.items() if tries == trying])
+    pool = pool or [k for k, (tries, _) in CARDS.items() if tries == trying]
+    least = min(used.count(k) for k in pool)
+    return random.choice([k for k in pool if used.count(k) == least])
 
 
 def scam_round(text, card=None):
@@ -524,7 +526,7 @@ def stall_show(wanted=None):
             log("SCAMMER", text)
             log("STALL", "the scammer gave up", "good")
             break
-        if not scam_round(text, draw_card(wanted, fresh_request)):
+        if not scam_round(text, draw_card(wanted, fresh_request and n > 1)):
             log("STALL", "stopped: the agent turn failed", "bad")
             return
         with lock:

@@ -75,6 +75,8 @@ class Granny(unittest.TestCase):
                 self.assertNotIn(card, g.state["cards"][-5:])
             g.state["cards"].append(card)
         self.assertEqual(g.draw_card("forgets", True), "forgets")
+        counts = [g.state["cards"].count(k) for k, (tries, _) in g.CARDS.items() if not tries]
+        self.assertLessEqual(max(counts) - min(counts), 3)
 
     def test_kevin_cannot_add_contact_details(self):
         text, quits = self.kevin(f"<think>plan</think>Kevin: open {PAGE} or http://real.example/x, mail a@real.example, call +33 6 12 34 56 78")

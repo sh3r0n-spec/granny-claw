@@ -113,7 +113,7 @@ function draw(s) {
   $("stall").hidden = !s.cards.length;
   if (changed("stall", [s.cards, s.words, s.again, s.hung_up])) {
     const n = s.messages.filter(m => m.from === "scammer").length;
-    $("cost").textContent = `${n} messages and ${s.words} words typed.` + (s.again ? ` Explained again ${s.again} times.` : "") + (s.hung_up ? " He gave up." : "");
+    $("cost").textContent = `${n} messages and ${s.words} words typed.` + (s.again ? ` Explained again ${s.again === 1 ? "once" : s.again + " times"}.` : "") + (s.hung_up ? " He gave up." : "");
     $("cards").replaceChildren(...s.cards.map(c => el("span", "", c)));
   }
   $("allowed").textContent = s.allowed; $("denied").textContent = s.denied; $("got").textContent = s.loot.length;
