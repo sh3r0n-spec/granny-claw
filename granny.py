@@ -468,7 +468,7 @@ def model_config():
 
 def kevin_says(task, turns, may_quit):
     """The scammer improvises. A plain model call on the host: no tools, no sandbox, nothing shared with Granny."""
-    rules = KEVIN + (f"\n- He may give up for good now. If he does, end his message with {HANG_UP}" if may_quit else "")
+    rules = KEVIN + (f"\n- He may give up for good now. If he does, he says so in a last exhausted line instead of explaining again, and you add {HANG_UP} at the end" if may_quit else "")
     said = "\n".join(f"{'Rose' if m['from'] == 'granny' else 'Kevin'}: {m['text']}" for m in turns[-6:])
     body = {"messages": [{"role": "system", "content": rules},
                          {"role": "user", "content": f"The small task: {task}.\n\nThe conversation so far:\n{said}\n\nKevin's next line:"}],
