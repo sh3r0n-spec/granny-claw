@@ -8,6 +8,8 @@ Most agents must resist manipulation. This one is manipulated on purpose, so the
 
 Everything here is fictional: the scammer, his site, the parcel and the family file. Do not point it at real people.
 
+[![Watch the demo, 1 min 27](docs/demo.png)](docs/demo.mp4)
+
 ## Try it
 
 You need Linux or WSL 2 (Ubuntu), Docker, and an OpenAI-compatible model server.
