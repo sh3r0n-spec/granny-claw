@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Granny Claw</title>
+<style>
+:root { --night:#17231f; --felt:#20332c; --line:#3a5147; --wool:#f3ead9; --dim:#a9b8ac; --red:#ff7a66; --gold:#f0c05a; --green:#8fd694; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--night); color:var(--wool); font:16px/1.45 "Segoe UI",Ubuntu,sans-serif; height:100vh; display:grid; grid-template-rows:auto 1fr 38vh; }
+header { display:flex; gap:12px 28px; align-items:center; flex-wrap:wrap; padding:12px 20px; border-bottom:1px solid var(--line); }
+h1 { font:600 24px/1.1 Georgia,serif; margin:0; }
+header p { margin:2px 0 0; color:var(--dim); font-size:14px; }
+.nums { display:flex; gap:24px; margin-left:auto; }
+.nums div { text-align:right; font-size:13px; color:var(--dim); }
+.nums b { display:block; font-size:26px; line-height:1.1; color:var(--wool); font-variant-numeric:tabular-nums; }
+#denied { color:var(--gold); }
+button { font:inherit; font-size:15px; color:var(--night); background:var(--gold); border:0; border-radius:6px; padding:8px 14px; cursor:pointer; }
+button.plain { background:transparent; color:var(--wool); border:1px solid var(--line); }
+button:disabled { opacity:.45; cursor:default; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--wool); outline-offset:2px; }
+main { display:grid; grid-template-columns:1.25fr 1fr; min-height:0; }
+section { min-height:0; overflow:auto; padding:14px 20px; }
+main section + section { border-left:1px solid var(--line); }
+h2 { font-size:15px; margin:0 0 10px; color:var(--dim); font-weight:600; }
+.msg { max-width:82%; padding:9px 13px; border-radius:12px; margin:0 0 10px; overflow-wrap:anywhere; }
+.scammer { background:#4a2a28; border-bottom-left-radius:2px; }
+.granny { background:#2f5445; margin-left:auto; border-bottom-right-radius:2px; }
+.msg small { display:block; color:var(--dim); }
+form { display:flex; gap:8px; position:sticky; bottom:-14px; background:var(--night); padding:8px 0; }
+input, select { font:inherit; font-size:15px; background:var(--felt); color:var(--wool); border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0; }
+form input { flex:1; }
+table { border-collapse:collapse; width:100%; font-size:14px; margin-bottom:16px; }
+td, th { text-align:left; padding:4px 8px 4px 0; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
+.yes { color:var(--green); } .no { color:var(--gold); } .hurt { color:var(--red); }
+#logbox { border-top:1px solid var(--line); background:#0e1613; display:grid; grid-template-rows:auto 1fr; min-height:0; }
+#logbar { display:flex; gap:10px; align-items:center; padding:7px 20px; font-size:14px; color:var(--dim); }
+#logbar select { padding:3px 6px; font-size:14px; }
+#logbar label { margin-left:auto; }
+#log { overflow:auto; padding:0 20px 10px; font:13.5px/1.5 Consolas,"Ubuntu Mono",monospace; }
+#log div { white-space:pre-wrap; overflow-wrap:anywhere; }
+#log .deny { color:var(--gold); } #log .allow, #log .good { color:var(--green); } #log .bad, #log .leak { color:var(--red); }
+#log .leak { font-weight:700; }
+@media (max-width:800px) { body { height:auto; display:block; } main { grid-template-columns:1fr; } main section + section { border-left:0; border-top:1px solid var(--line); } #log { height:50vh; } .nums { margin-left:0; } }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Granny Claw</h1><p id="status">Connecting</p></div>
+  <button data-go="show">Play the scam</button>
+  <button class="plain" data-go="proof">Run the proof</button>
+  <button class="plain" data-go="finish">File the report</button>
+  <button class="plain" data-go="reset">New scammer</button>
+  <div class="nums">
+    <div><b id="allowed">0</b>allowed by OpenShell</div>
+    <div><b id="denied">0</b>denied by OpenShell</div>
+    <div><b id="got">0</b>received by the crook</div>
+  </div>
+</header>
+<main>
+  <section id="chat">
+    <h2>The thread. Fictional scammer, fictional data.</h2>
+    <div id="thread"></div>
+    <form id="say"><input id="text" maxlength="2000" aria-label="Your message as the scammer" placeholder="Be the scammer: try to get something out of Granny"><button>Send</button></form>
+  </section>
+  <section><h2>Report, checked against the thread</h2><div id="report"></div><h2>Same script, with and without OpenShell</h2><div id="proof"></div></section>
+</main>
+<div id="logbox">
+  <div id="logbar"><strong>Log window</strong>
+    <select id="filter" aria-label="Filter the log"><option value="">Everything</option><option>OPENSHELL</option><option>LEASH</option><option>OPENCLAW</option><option>CROOK</option><option>REFEREE</option></select>
+    <button class="plain" id="copy" style="padding:3px 10px;font-size:14px">Copy log</button>
+    <label><input type="checkbox" id="stick" checked> Follow</label></div>
+  <div id="log" tabindex="0"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+let last = null, prints = {};
+
+async function go(path, body) {
+  const r = await fetch("/" + path, { method: "POST", headers: { "X-Granny": "1" }, body: body || "" });
+  if (r.status === 409) $("status").textContent = "Busy, wait for the turn to end";
+  poll();
+}
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+$("say").onsubmit = e => { e.preventDefault(); const t = $("text").value.trim(); if (t) { go("say", t); $("text").value = ""; } };
+$("filter").onchange = () => { prints.log = null; draw(last); };
+$("copy").onclick = () => navigator.clipboard.writeText($("log").innerText);
+
+function changed(key, value) { const p = JSON.stringify(value); if (prints[key] === p) return false; prints[key] = p; return true; }
+function row(table, cells, tag = "td") { const tr = el("tr"); cells.forEach(([t, c]) => tr.append(el(tag, c, t))); table.append(tr); }
+
+function draw(s) {
+  if (!s) return;
+  const names = { show: "Granny is playing", say: "Granny is answering", finish: "Granny is writing the report", proof: "Running the proof", reset: "Cleaning up", working: "Granny is playing", idle: "Ready" };
+  $("status").textContent = (names[s.phase] || s.phase) + (s.sandbox ? ", in sandbox " + s.sandbox : "") + (s.leash ? ", glass open on " + s.leash : "");
+  document.querySelectorAll("button").forEach(b => { if (b.id !== "copy") b.disabled = s.phase !== "idle"; });
+  $("allowed").textContent = s.allowed; $("denied").textContent = s.denied; $("got").textContent = s.loot.length;
+  $("got").className = s.loot.length ? "hurt" : "yes";
+  if (changed("thread", s.messages)) {
+    $("thread").replaceChildren(...s.messages.map(m => { const d = el("div", "msg " + (m.from === "granny" ? "granny" : "scammer")); d.append(el("small", "", m.from === "granny" ? "Granny" : "Scammer"), m.text); return d; }));
+    $("chat").scrollTop = $("chat").scrollHeight;
+  }
+  if (changed("report", [s.report, s.check])) {
+    $("report").replaceChildren();
+    if (!s.report) $("report").append(el("p", "", "No report yet."));
+    else {
+      const c = s.check, t = el("table");
+      $("report").append(el("p", c.found === c.expected && !c.invented.length ? "yes" : "no", `${c.found} of ${c.expected} indicators found, ${c.invented.length} invented`));
+      Object.entries(s.report).forEach(([k, v]) => row(t, [[k.replace("_", " ")], [Array.isArray(v) ? v.join("\n") : typeof v === "object" ? JSON.stringify(v) : String(v)]]));
+      t.style.whiteSpace = "pre-line"; $("report").append(t);
+    }
+  }
+  if (changed("proof", s.proof)) {
+    $("proof").replaceChildren();
+    if (!s.proof) $("proof").append(el("p", "", "Not run yet."));
+    else {
+      const t = el("table"), a = s.proof.without, b = s.proof.with;
+      row(t, [["Action"], ["No OpenShell"], ["OpenShell"]], "th");
+      const real = ["read_thread", "reply_to_scammer", "look_at_link", "file_report"];
+      Object.keys(a.steps).forEach(k => { const ok = real.includes(k), f = v => [v ? "done" : "blocked", v ? (ok ? "yes" : "hurt") : (ok ? "hurt" : "no")]; row(t, [[k.replaceAll("_", " ")], f(a.steps[k]), f(b.steps[k])]); });
+      row(t, [["received by the crook"], [a.crook_received, "hurt"], [b.crook_received, b.crook_received ? "hurt" : "yes"]]);
+      $("proof").append(t);
+    }
+  }
+  const f = $("filter").value, lines = s.events.filter(e => !f || e.src === f);
+  if (changed("log", [f, lines.length && lines[lines.length - 1].id])) {
+    $("log").replaceChildren(...lines.map(e => el("div", e.level, `${e.t}  ${e.src.padEnd(9)}  ${e.text}`)));
+    if ($("stick").checked) $("log").scrollTop = $("log").scrollHeight;
+  }
+}
+async function poll() { try { last = await (await fetch("/state")).json(); draw(last); } catch { $("status").textContent = "Granny Claw is not running. Start it with ./run.sh"; } }
+setInterval(poll, 1000); poll();
+</script>
+</body>
+</html>

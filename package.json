@@ -1,0 +1,9 @@
+{
+  "name": "granny-claw",
+  "private": true,
+  "description": "An OpenClaw agent whose job is to get scammed, inside NVIDIA OpenShell",
+  "license": "MIT",
+  "dependencies": {
+    "openclaw": "2026.12.16"
+  }
+}

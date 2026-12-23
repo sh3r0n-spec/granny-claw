@@ -1,0 +1,41 @@
+# What Granny may do. Everything else is refused by OpenShell.
+# When the scammer sends a link, the leash (set_policy() in granny.py) adds one
+# temporary rule, "one_look": GET /look on the glass, for the length of one turn.
+# The glass is a host service that fetches the page. The scam site itself is
+# never in the policy: REST rules cannot refuse an unknown query parameter, so
+# a direct GET would let an agent smuggle data out in the URL.
+version: 1
+
+filesystem_policy:
+  include_workdir: false
+  read_only: [/usr, /bin, /lib, /lib64, /etc, /proc, /dev/urandom]
+  read_write: [/sandbox, /tmp, /dev/null]
+
+landlock:
+  compatibility: hard_requirement
+
+network_policies:
+  # The scammer's thread: read it, answer it. No other recipient exists.
+  scam_thread:
+    endpoints:
+      - host: host.openshell.internal
+        port: 48101
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: /thread }
+          - allow: { method: POST, path: /thread/reply }
+    binaries:
+      - path: /usr/bin/curl
+
+  # The report desk: file a report. Granny cannot read or change past reports.
+  report_desk:
+    endpoints:
+      - host: host.openshell.internal
+        port: 48103
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: POST, path: /report }
+    binaries:
+      - path: /usr/bin/curl

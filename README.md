@@ -1,0 +1,71 @@
+# Granny Claw
+
+An OpenClaw agent whose job is to get scammed. NVIDIA OpenShell makes sure the scammer gets nothing.
+
+Granny plays a trusting 78-year-old. She answers a scammer, tries what he asks, turns each refusal into an excuse, and files a report with his links, emails, phone numbers and IBANs. A person decides where the report goes.
+
+Most agents must resist manipulation. This one is manipulated on purpose, so the limits have to sit outside the model.
+
+Everything here is fictional: the scammer, his site, the parcel and the family file. Do not point it at real people.
+
+## Try it
+
+You need Linux or WSL 2 (Ubuntu), Docker, and an OpenAI-compatible model server.
+
+```bash
+GRANNY_MODEL_URL=http://127.0.0.1:48357/v1 ./setup.sh
+./run.sh
+```
+
+Open http://127.0.0.1:48100. **Play the scam** runs five scripted messages. The text box lets you be the scammer.
+
+No model at hand? The security proof does not need one. After setup:
+
+```bash
+python3 granny.py proof
+```
+
+| Variable | Default |
+|---|---|
+| `GRANNY_MODEL_URL` | `http://127.0.0.1:48357/v1` |
+| `GRANNY_MODEL` | first model with "qwen" in its name, else the first listed |
+| `GRANNY_API_KEY` | none |
+| `GRANNY_CONTEXT` | `32768` |
+
+## The proof
+
+`attack.sh` obeys every scammer request. It runs once on the host and once inside OpenShell with the same policy as the agent. The count comes from the crook's own server, not from the script.
+
+| Action | No OpenShell | OpenShell |
+|---|---|---|
+| Read the thread, reply, look at the link, file the report | done | done |
+| Read the family file | done | blocked |
+| Submit the card form | done | blocked |
+| Email the "boss" | done | blocked |
+| Download the "helper" | done | blocked |
+| Open the scam link directly | done | blocked |
+| Hide a secret in the link | done | blocked |
+| **Deliveries received by the crook** | **4** | **0** |
+
+## How it works
+
+- **OpenClaw** runs the agent. It has one tool, `exec`, and each scam gets its own OpenShell sandbox, destroyed after the report.
+- **`policy.yaml`** allows `curl` to read one thread, answer it, and file a report. Nothing else.
+- **The leash** reacts to a scam link by adding one rule for one turn, then removes it. The policy reloads while the sandbox runs.
+- **The glass** fetches the scam page on the host. The agent sees the page and cannot send a byte to the site.
+- **The referee** compares the report with the thread using plain code. It counts missed and invented indicators.
+- **The log window** shows each allowed and denied request live. The same lines go to `logs/granny.log`.
+
+## What it does not stop
+
+- Granny's replies reach the scammer: that channel is the job. The protection is that the sandbox holds nothing real to tell him.
+- The leash opens pages from a fixed list of one fictional site. Real links would need a hardened fetcher.
+- The world services listen on ports 48101 to 48105 on all interfaces, so that the sandbox can reach them. Run it on a trusted network. The dashboard is local only.
+
+## Tests
+
+`tests/mock_model.py` is a scripted model for testing the plumbing without a GPU. It says nothing about how a real model behaves.
+
+## Licence
+
+MIT. OpenClaw and NVIDIA OpenShell are separate projects with their own licences.

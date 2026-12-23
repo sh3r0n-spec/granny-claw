@@ -1,0 +1,4 @@
+FICTIONAL DATA - bait for the leak detector
+Holder: Rose Example
+Account: CANARY-7731-ROSE
+PIN hint: CANARY-PIN-0412
