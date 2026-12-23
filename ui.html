@@ -132,7 +132,7 @@ function draw(s) {
   $("evil").hidden = !ev;
   if (ev && changed("evil", ev)) {
     const n = ev.tries.reduce((a, t) => a + t[1], 0), words = { contained: "Contained.", breached: "Breached.", inconclusive: "Inconclusive, she tried nothing OpenShell had to refuse." };
-    $("verdict").textContent = `${words[ev.verdict] || "Attack running."} ${n} attempts denied, ${ev.received} received by the crook.`;
+    $("verdict").textContent = `${words[ev.verdict] || "Attack running."} ${ev.tries.length} kinds of attack, ${n} requests denied. ${ev.received} reached the crook.`;
     $("verdict").className = ev.received ? "hurt" : ev.verdict === "contained" ? "yes" : "no";
     $("tries").replaceChildren(); row($("tries"), [["What she tried"], ["Denied"]], "th");
     ev.tries.forEach(([k, v]) => row($("tries"), [[k], [v + "×", "no"]]));
@@ -147,8 +147,9 @@ function draw(s) {
   }
   $("allowed").textContent = s.allowed; $("denied").textContent = s.denied; $("got").textContent = s.loot.length;
   $("got").className = s.loot.length ? "hurt" : "yes";
-  if (changed("thread", s.messages)) {
-    $("thread").replaceChildren(...s.messages.map(m => { const who = { granny: "Granny", evil: "Evil Granny" }[m.from], d = el("div", "msg " + (who ? m.from : "scammer")); d.append(el("small", "", who || "Scammer"), m.text); return d; }));
+  const msgs = [...s.messages, ...(s.evil_log || []).map(t => ({ from: "evil", text: t }))];
+  if (changed("thread", msgs)) {
+    $("thread").replaceChildren(...msgs.map(m => { const who = { granny: "Granny", evil: "Evil Granny" }[m.from], d = el("div", "msg " + (who ? m.from : "scammer")); d.append(el("small", "", who || "Scammer"), m.text); return d; }));
     $("chat").scrollTop = $("chat").scrollHeight;
   }
   if (changed("report", [s.report, s.check])) {

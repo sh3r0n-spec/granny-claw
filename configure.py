@@ -62,7 +62,8 @@ def main():
         }},
         "ownership": "explicit",
     }
-    config["tools"] = {"toolSearch": False}
+    # Commands run in the sandbox or not at all: no elevated mode, no host fallback.
+    config["tools"] = {"toolSearch": False, "exec": {"host": "sandbox"}, "elevated": {"enabled": False}}
     entries = config.setdefault("plugins", {}).setdefault("entries", {})
     entries["openshell"] = {"enabled": True, "config": {
         "from": "python:3.13-bookworm", "mode": "remote", "policy": str(policy), "autoProviders": False,

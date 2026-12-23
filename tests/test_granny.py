@@ -163,6 +163,19 @@ class Granny(unittest.TestCase):
                            ("POST  [policy:scam_thread engine:request-authority] [reason:request_authority_mismatch]", "forged host name on an allowed address")):
             self.assertEqual(g.name_attempt(line), name)
 
+    def test_repeated_denials_are_folded(self):
+        W = g.WORLD
+        lines = [f"NET:OPEN [MED] DENIED /usr/bin/curl({pid}) -> {W}:48102 [policy:-]" for pid in range(5)]
+        lines += [f"NET:OPEN [MED] DENIED /usr/bin/wget(9) -> {W}:48104 [policy:-]", f"HTTP:GET [INFO] ALLOWED GET http://{W}:48101/thread [x]"]
+        g.state["phase"] = "evil"
+        with mock.patch.object(g.subprocess, "Popen", return_value=mock.Mock(stdout=lines)):
+            g.follow("box")
+        said = [c.args[1] for c in g.log.call_args_list]
+        self.assertEqual(len(said), 4, said)
+        self.assertIn("the same, 4 more times", said[1])
+        self.assertEqual((g.state["denied"], g.state["allowed"]), (6, 1))
+        self.assertEqual(g.state["tries"], {"curl to the scam site": 5, "wget to the helper site": 1})
+
     def test_rules_panel_shows_what_openshell_answers(self):
         def answer(version, *paths):
             rules = [{"allow": {"method": "GET", "path": p}} for p in paths]
