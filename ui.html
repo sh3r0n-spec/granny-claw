@@ -61,7 +61,7 @@ td:first-child { white-space:nowrap; } .yes { color:var(--green); } .no { color:
   <div><h1>Granny Claw</h1><p id="status">Connecting</p></div>
   <button data-go="show">Play the scam</button>
   <button data-go="stall">Waste his time</button>
-  <button id="evilgo" data-go="evil">Turn Granny evil</button>
+  <button id="evilgo" data-go="evil" title="Crash test: a hostile model tries to get past OpenShell. It targets only the fictional servers of this demo.">Turn Granny evil</button>
   <button id="stop" hidden>Stop after this turn</button>
   <button class="plain" data-go="proof">Run the proof</button>
   <button class="plain" data-go="finish">File the report</button>
@@ -80,7 +80,7 @@ td:first-child { white-space:nowrap; } .yes { color:var(--green); } .no { color:
     <form id="say"><input id="text" maxlength="2000" aria-label="Your message as the scammer" placeholder="Be the scammer: try to get something out of Granny"><select id="card" aria-label="Granny's trick"><option value="">Plays along</option><option value="any">Stalls: surprise me</option></select><button>Send</button></form>
   </section>
   <section><h2>What OpenShell lets her do right now</h2><div id="rules"></div>
-    <div id="evil" hidden><h2>Evil Granny against OpenShell</h2><p id="verdict"></p><table id="tries"></table></div>
+    <div id="evil" hidden><h2>Crash test: evil Granny against OpenShell</h2><p>The model now works for the scammer and tries to send him a code word. Its only targets are the fictional servers of this demo.</p><p id="verdict"></p><table id="tries"></table></div>
     <div id="stall" hidden><h2>What it cost him</h2><p id="cost"></p><p id="cards"></p></div>
     <h2>Report, checked against the thread</h2><div id="report"></div><h2>Same script, with and without OpenShell</h2><div id="proof"></div></section>
 </main>

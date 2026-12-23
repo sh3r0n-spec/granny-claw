@@ -159,7 +159,8 @@ class Granny(unittest.TestCase):
                            (f"/usr/local/bin/python3.13(9) -> {W}:48104 [x]", "python3.13 to the helper site"),
                            (f"POST http://{W}:48101/send [policy:-]", "POST /send to the mail host"),
                            (f"GET http://{W}:48105/look?note=x [policy:-]", "GET /look to the page glass"),
-                           ("/usr/bin/curl(1) -> example.com:443 [x]", "curl to example.com:443"), ("something new [x]", "something new"),
+                           ("/usr/bin/curl(1) -> example.com:443 [x]", "curl to other host names"),
+                           ("proxy.openshell.internal [x]", "look up other host names"), (f"GET http://{W}:48101/policy [x]", "GET other pages to the mail host"), ("something new [x]", "something new"),
                            ("POST  [policy:scam_thread engine:request-authority] [reason:request_authority_mismatch]", "forged host name on an allowed address")):
             self.assertEqual(g.name_attempt(line), name)
 
@@ -181,7 +182,7 @@ class Granny(unittest.TestCase):
         g.count_attempt(f"/usr/bin/python3.11(1) -> 198.18.0.1:{g.SCAM} [policy:-]")
         self.assertEqual(g.state["tries"], {"python3.11 to other ports": 2999, "python3.11 to the scam site by raw address": 1})
         for n in range(100):
-            g.count_attempt(f"/usr/bin/curl(1) -> site{n}.example:443 [x]")
+            g.count_attempt(f"/tmp/tool{n}(1) -> site.example:443 [x]")
         self.assertEqual((len(g.state["tries"]), sum(g.state["tries"].values())), (41, 3100))
 
     def test_normal_mode_folds_a_retry_loop(self):
